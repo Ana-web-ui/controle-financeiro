@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { register } from "../services/api";
+import { login, register } from "../services/api";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 
@@ -16,15 +16,10 @@ function Registro() {
   e.preventDefault();
 
   try {
-    const data = await register(email, password);
-
-    console.log("Resposta do backend:", data);
-
-    if (data.access_token) {
-      localStorage.setItem("token", data.access_token);
-      navigate("/chat");
-    }
-
+    await register(email, password);
+    // o login salva os dois tokens que o chat e o dashboard usam
+    await login(email, password);
+    navigate("/chat");
   } catch (error) {
     setMessage(error.message);
   }

@@ -134,16 +134,29 @@ export async function logout() {
 
 // ─── Usuário ─────────────────────────────────────────────────────
 export async function getMe() {
-  const response = await apiFetch("/me");
+  const response = await apiFetch("/auth/me");
   return response?.json();
 }
 
 // ─── Chat ────────────────────────────────────────────────────────
 export async function sendMessage(message) {
-  const response = await apiFetch("/chat", {
+  const response = await apiFetch("/chat/", {
     method: "POST",
     body: JSON.stringify({ message }),
   });
 
-  return response?.json();
+  if (!response) return null; // redirecionou pro login
+  if (!response.ok) throw new Error("Erro na resposta do servidor");
+
+  return response.json();
+}
+
+// ─── Dashboard ───────────────────────────────────────────────────
+export async function getDashboard() {
+  const response = await apiFetch("/dashboard/");
+
+  if (!response) return null; // redirecionou pro login
+  if (!response.ok) throw new Error("Erro ao carregar o dashboard");
+
+  return response.json();
 }

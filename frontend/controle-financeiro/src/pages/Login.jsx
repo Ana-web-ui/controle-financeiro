@@ -16,8 +16,6 @@ function Login() {
     try {
       const data = await login(email, password);
       if (data.access_token) {
-        localStorage.setItem("token", data.access_token);
-
         // 🔥 Redireciona para Home
         navigate("/chat");
       } else {

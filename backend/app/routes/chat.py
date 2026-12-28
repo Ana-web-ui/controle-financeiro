@@ -81,11 +81,19 @@ def chat(
             "mensagem": "Não consegui identificar o valor do gasto 😕"
         }
 
-    # 🔎 tenta encontrar categoria pelo nome
-    categoria = db.query(Category).filter(
-        Category.user_id == current_user.id,
-        Category.name.ilike(f"%{data.get('categoria', '')}%")
-    ).first()
+    # 🔎 procura primeiro uma categoria do usuário escrita na mensagem
+    # e, se não achar, usa a categoria sugerida pelo parser
+    categorias = db.query(Category).filter(
+        Category.user_id == current_user.id
+    ).all()
+    texto = mensagem.lower()
+    sugerida = data["categoria"].lower()
+
+    categoria = next(
+        (c for c in categorias if c.name.lower() in texto), None
+    ) or next(
+        (c for c in categorias if sugerida in c.name.lower()), None
+    )
 
     transaction = Transaction(
         description=data.get("descricao", "Gasto"),

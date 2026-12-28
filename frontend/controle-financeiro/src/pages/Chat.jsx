@@ -2,6 +2,7 @@ import { Menu, X, ArrowUp } from "lucide-react";
 import avatar from "../assets/image.png";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { sendMessage } from "../services/api";
 
 function Chat() {
   const [isOpen, setIsOpen] = useState(false);
@@ -11,43 +12,13 @@ function Chat() {
   async function handleSend() {
     if (!message.trim()) return;
 
-    const token = localStorage.getItem("access_token"); // ✅ corrigido
-
-    if (!token) {
-      setMessages((prev) => [
-        ...prev,
-        { type: "bot", text: "Usuário não autenticado. Faça login novamente." },
-      ]);
-      return;
-    }
-
     // adiciona mensagem do usuário
     setMessages((prev) => [...prev, { type: "user", text: message }]);
     setMessage("");
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/chat/", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ message }),
-      });
-
-      if (response.status === 401) {
-        setMessages((prev) => [
-          ...prev,
-          { type: "bot", text: "Sessão expirada. Faça login novamente." },
-        ]);
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error("Erro na resposta do servidor");
-      }
-
-      const data = await response.json();
+      const data = await sendMessage(message);
+      if (!data) return; // sessão expirada: já foi para o login
 
       // ✅ só mostra saldo se o backend retornar
       setMessages((prev) => [
@@ -60,7 +31,7 @@ function Chat() {
               : data.mensagem,
         },
       ]);
-    } catch (error) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
