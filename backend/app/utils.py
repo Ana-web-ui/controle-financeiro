@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta
+from uuid import uuid4
+
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
@@ -24,7 +26,8 @@ def create_access_token(data: dict):
 def create_refresh_token(data: dict):
     to_encode = data.copy()
     expire = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
-    to_encode.update({"exp": expire, "type": "refresh"})
+    # o jti deixa cada token único, mesmo em dois logins no mesmo segundo
+    to_encode.update({"exp": expire, "type": "refresh", "jti": uuid4().hex})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 def decode_token(token: str):
