@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { ArrowUp } from "lucide-react";
 import {
   PieChart,
   Pie,
@@ -12,27 +11,14 @@ import {
   YAxis,
   CartesianGrid,
 } from "recharts";
+import { getDashboard } from "../services/api";
 
 function Dashboard() {
   const [despesas, setDespesas] = useState([]);
   const [saldoAtual, setSaldoAtual] = useState(0);
   const [saldoInicial, setSaldoInicial] = useState(0);
 
-  const [novaDespesa, setNovaDespesa] = useState("");
-  const [valorDespesa, setValorDespesa] = useState("");
-
-  const adicionarDespesa = () => {
-    if (!novaDespesa || !valorDespesa) return;
-
-    const nova = {
-      nome: novaDespesa,
-      valor: parseFloat(valorDespesa),
-    };
-
-    setDespesas([...despesas, nova]);
-    setNovaDespesa("");
-    setValorDespesa("");
-  };
+  const [erro, setErro] = useState("");
 
   const total = despesas.reduce((acc, item) => acc + item.valor, 0);
   const COLORS = [
@@ -47,15 +33,8 @@ function Dashboard() {
 
   useEffect(() => {
     async function loadDashboard() {
-      const token = localStorage.getItem("token");
-
-      const response = await fetch("http://127.0.0.1:8000/dashboard", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const data = await response.json();
+      const data = await getDashboard();
+      if (!data) return; // sessão expirada: já foi para o login
 
       setSaldoInicial(data.saldo_inicial);
       setSaldoAtual(data.saldo_atual);
@@ -69,7 +48,9 @@ function Dashboard() {
       setDespesas(formatado);
     }
 
-    loadDashboard();
+    loadDashboard().catch(() =>
+      setErro("Não consegui carregar o dashboard. Tente de novo."),
+    );
   }, []);
 
   return (
@@ -77,10 +58,15 @@ function Dashboard() {
       <h1 className="text-2xl font-semibold text-pink-500 mb-6">
         Dashboard Financeiro
       </h1>
+      {erro && (
+        <p role="alert" className="text-pink-500 mb-6">
+          {erro}
+        </p>
+      )}
       <div className="mb-6">
-        <p className="text-gray-400">Saldo inicial: R$ {saldoInicial}</p>
+        <p className="text-gray-400">Saldo inicial: R$ {saldoInicial.toFixed(2)}</p>
         <p className="text-pink-500 text-xl font-bold">
-          Saldo atual: R$ {saldoAtual}
+          Saldo atual: R$ {saldoAtual.toFixed(2)}
         </p>
       </div>
 
