@@ -2,8 +2,8 @@ from datetime import datetime, timedelta
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
-SECRET_KEY = "sua-chave-secreta-aqui"  # troque por algo seguro!
-ALGORITHM = "HS256"
+from .config import ALGORITHM, SECRET_KEY
+
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 REFRESH_TOKEN_EXPIRE_DAYS = 30
 
