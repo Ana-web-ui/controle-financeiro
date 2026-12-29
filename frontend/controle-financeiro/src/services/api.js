@@ -57,7 +57,8 @@ async function apiFetch(endpoint, options = {}) {
   const config = {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      // no envio de arquivo, o navegador define o Content-Type sozinho
+      ...(!(options.body instanceof FormData) && { "Content-Type": "application/json" }),
       ...(token && { Authorization: `Bearer ${token}` }),
       ...options.headers,
     },
@@ -89,7 +90,11 @@ export async function register(email, password) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.detail || "Erro ao registrar");
+    throw new Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Confira o e-mail e use uma senha de 6 a 72 caracteres",
+    );
   }
 
   return data;
@@ -151,12 +156,43 @@ export async function sendMessage(message) {
   return response.json();
 }
 
+export async function getChatStage() {
+  const response = await apiFetch("/chat/");
+  return lerResposta(response, "Erro ao abrir o chat");
+}
+
 // ─── Dashboard ───────────────────────────────────────────────────
-export async function getDashboard() {
-  const response = await apiFetch("/dashboard/");
+export async function getDashboard(mes) {
+  const response = await apiFetch(`/dashboard/${mes ? `?mes=${mes}` : ""}`);
+  return lerResposta(response, "Erro ao carregar o dashboard");
+}
 
+// ─── Transações ──────────────────────────────────────────────────
+export async function deleteTransaction(id) {
+  const response = await apiFetch(`/transactions/${id}`, { method: "DELETE" });
+  return lerResposta(response, "Não consegui apagar");
+}
+
+export async function updateCategory(id, categoriaId) {
+  const response = await apiFetch(`/transactions/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ categoria_id: categoriaId }),
+  });
+  return lerResposta(response, "Não consegui trocar a categoria");
+}
+
+export async function importStatement(arquivo) {
+  const body = new FormData();
+  body.append("arquivo", arquivo);
+  const response = await apiFetch("/transactions/import", { method: "POST", body });
+  return lerResposta(response, "Não consegui importar o extrato");
+}
+
+async function lerResposta(response, mensagemDeErro) {
   if (!response) return null; // redirecionou pro login
-  if (!response.ok) throw new Error("Erro ao carregar o dashboard");
-
-  return response.json();
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(typeof data?.detail === "string" ? data.detail : mensagemDeErro);
+  }
+  return data;
 }

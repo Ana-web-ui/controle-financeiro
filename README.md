@@ -2,13 +2,19 @@
 
 Aplicação full-stack para registrar gastos por mensagem. A pessoa escreve "mercado 50" no chat, e o sistema identifica o valor e a categoria, atualiza o saldo e mostra tudo em um painel com gráficos.
 
-![Painel com saldo inicial, saldo atual e gráfico de despesas por categoria](docs/painel.png)
+![Painel com saldo, alertas, gastos por categoria e por semana e transações](docs/painel.png)
 
 ## O que já funciona
 
 - Cadastro e login, com senha criptografada e sessão por token (JWT) renovada automaticamente
-- Chat que pede o saldo inicial e as categorias e depois registra os gastos
-- Painel com saldo e gráfico de pizza ou de barras por categoria
+- Chat que pede o saldo inicial e as categorias e depois registra gastos e receitas, com opção de desfazer
+- Perguntas no chat, como "quanto gastei com transporte este mês?" e "qual foi meu maior gasto?"
+- Importação de extrato do banco em OFX ou CSV, sem repetir o que já foi importado
+- Alertas de limite do mês, cobrança que pode ser repetida e gasto fora do padrão
+- Categoria corrigida uma vez vale para os próximos gastos iguais
+- Painel por mês, com saldo, receitas, gastos por categoria e por semana
+
+O chat responde por regras, sem usar inteligência artificial nem serviço externo.
 
 ## Tecnologias
 
@@ -54,11 +60,22 @@ Abra http://localhost:5173 e crie uma conta.
 | POST | `/auth/refresh` | Renova o token de acesso |
 | POST | `/auth/logout` | Encerra a sessão |
 | GET | `/auth/me` | Mostra os dados da conta |
-| POST | `/chat/` | Configura a conta e registra gastos |
-| GET | `/dashboard/` | Devolve saldo e gastos por categoria |
+| GET | `/chat/` | Mostra a etapa da configuração da conta |
+| POST | `/chat/` | Configura a conta, registra gastos e receitas e responde perguntas |
+| GET | `/dashboard/?mes=AAAA-MM` | Devolve o resumo e os alertas de um mês |
+| POST | `/transactions/import` | Importa um extrato em OFX ou CSV |
+| PATCH | `/transactions/{id}` | Troca a categoria de uma transação |
+| DELETE | `/transactions/{id}` | Apaga uma transação |
+
+## Testes
+
+```bash
+cd backend
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
+```
 
 ## Próximos passos
 
-- Registrar receitas, além de gastos
-- Página de relatórios
+- Conectar os bancos direto, pelo Open Finance
 - Publicar a API para usar o site online

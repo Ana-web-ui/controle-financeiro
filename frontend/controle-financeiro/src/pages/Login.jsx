@@ -1,87 +1,79 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
 import { login } from "../services/api";
-import { Link } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
 
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
   const navigate = useNavigate();
- 
-
 
   async function handleSubmit(e) {
     e.preventDefault();
+    setErro("");
+    setEnviando(true);
 
     try {
-      const data = await login(email, password);
-      if (data.access_token) {
-        // 🔥 Redireciona para Home
-        navigate("/chat");
-      } else {
-        alert(data.detail);
-      }
-    } catch {
-      alert("Erro ao fazer login");
+      await login(email, password);
+      navigate("/chat");
+    } catch (error) {
+      setErro(
+        error instanceof TypeError ? "Não consegui falar com o servidor." : error.message,
+      );
+      setEnviando(false);
     }
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-[#070710]">
-      <div className="w-80">
-        {/* Título */}
-        <div className="text-center mb-12">
-          <h1 className="text-2xl text-white-300 mb-2">Olá!</h1>
-          <h2 className="text-4xl font-bold text-white tracking-wide">
-            BEM-VINDO
-          </h2>
-        </div>
+    <AuthLayout
+      titulo="Olá! Bem-vindo de volta."
+      texto="Entre para registrar seus gastos e ver como está o seu mês."
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <label className="text-sm text-gray-300">
+          E-mail
+          <input
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="campo"
+          />
+        </label>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-          {/* Email */}
-          <div>
-            <label className="text-gray-300 text-sm">E-mail</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full mt-2 p-3 bg-transparent text-white rounded-xl border border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500 transition"
-            />
-          </div>
+        <label className="text-sm text-gray-300">
+          Senha
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="campo"
+          />
+        </label>
 
-          {/* Senha */}
-          <div>
-            <label className="text-gray-300 text-sm">Senha</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full mt-2 p-3 bg-transparent text-white rounded-xl border border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500 transition"
-            />
-          </div>
+        {erro && (
+          <p role="alert" className="text-sm text-pink-400">
+            {erro}
+          </p>
+        )}
 
-          {/* Botão */}
-          <button
-            type="submit"
-            className="mt-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-pink-600 to-pink-500 hover:scale-105 transition duration-300 shadow-lg shadow-pink-500/30"
-          >
-            Login
-          </button>
-          <div className="text-center mt-6 text-sm text-gray-300">
-            Não tem conta?{" "}
-            <Link
-              to="/"
-              className="text-pink-500 hover:text-pink-400 transition duration-300 font-medium"
-            >
-              crie uma aqui
-            </Link>
-          </div>
-        </form>
-      </div>
-    </div>
+        <button type="submit" disabled={enviando} className="botao mt-2">
+          Entrar
+        </button>
+
+        <p className="text-center text-sm text-gray-400">
+          Não tem conta?{" "}
+          <Link to="/" className="font-medium text-pink-500 hover:text-pink-400">
+            Crie uma aqui
+          </Link>
+        </p>
+      </form>
+    </AuthLayout>
   );
 }
 

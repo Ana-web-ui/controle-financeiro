@@ -1,24 +1,52 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 
-body {
-  background-color: #0f0f14;
-  font-family: "Inter", sans-serif;
-  color:#ffff;
-}
-
-
-@keyframes cyberGlow {
-  0%, 100% {
-    box-shadow: 0 0 10px #ff00aa, 0 0 20px #ff00aa;
+@layer base {
+  body {
+    background-color: #070710;
+    font-family: "Geist Variable", Arial, sans-serif;
+    color: #fff;
+    -webkit-font-smoothing: antialiased;
   }
-  50% {
-    box-shadow: 0 0 20px #ff00aa, 0 0 40px #ff00aa;
+
+  :focus-visible {
+    outline: 2px solid #ec4899;
+    outline-offset: 2px;
   }
 }
 
-.neon-glow {
-  animation: cyberGlow 2s infinite ease-in-out;
+@layer components {
+  .titulo {
+    @apply text-4xl sm:text-5xl font-normal tracking-[-0.03em] leading-[1.05];
+  }
+
+  .cartao {
+    @apply bg-cartao border border-white/10 rounded-3xl p-5 sm:p-6;
+  }
+
+  .botao {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-pink-500 px-6 py-3 font-medium text-black transition hover:bg-pink-400 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .botao-leve {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-gray-200 transition hover:border-pink-500 hover:text-white;
+  }
+
+  .campo {
+    @apply w-full mt-2 rounded-2xl border border-white/15 bg-cartao px-4 py-3 text-white placeholder:text-gray-500 transition focus:border-pink-500 focus:outline-none focus:ring-1 focus:ring-pink-500;
+  }
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surgir {
+    animation: surgir 0.3s ease-out;
+  }
 }
