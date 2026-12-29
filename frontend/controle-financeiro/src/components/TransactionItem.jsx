@@ -16,17 +16,18 @@ function TransactionItem({ transacao, children }) {
         <Icone size={18} aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate">{transacao.descricao}</p>
-        <div className="flex items-center gap-2 text-sm text-gray-400">
-          {children ?? <span className="truncate">{transacao.categoria}</span>}
-          <span aria-hidden="true">•</span>
+        <div className="flex justify-between gap-3">
+          <p className="truncate">{transacao.descricao}</p>
+          <p className="shrink-0 tabular-nums">
+            {receita ? "+ " : "− "}
+            {reais(transacao.valor)}
+          </p>
+        </div>
+        <div className="flex justify-between gap-3 text-sm text-gray-400">
+          {children || <span className="truncate">{transacao.categoria}</span>}
           <span className="shrink-0">{dataCurta(transacao.data)}</span>
         </div>
       </div>
-      <p className="shrink-0 tabular-nums">
-        {receita ? "+ " : "− "}
-        {reais(transacao.valor)}
-      </p>
     </div>
   );
 }
