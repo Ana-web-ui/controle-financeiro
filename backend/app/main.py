@@ -1,12 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .database import engine
+from .database import atualizar_banco, engine
 from .models import Base
-from .routes import chat, user_routes, dashboard
+from .routes import chat, user_routes, dashboard, transactions
 
 
 Base.metadata.create_all(bind=engine)
+atualizar_banco()
 
 app = FastAPI()
 
@@ -23,3 +24,4 @@ app.add_middleware(
 app.include_router(chat.router)
 app.include_router(user_routes.router)
 app.include_router(dashboard.router)
+app.include_router(transactions.router)

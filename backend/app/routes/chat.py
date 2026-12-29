@@ -1,119 +1,151 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-from sqlalchemy import func
+import re
 from datetime import date
 
-from ..models import Transaction, Category, User
-from ..database import get_db
-from ..services.parser import parse_message
-from ..schemas import ChatMessage
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
 from ..auth import get_current_user
+from ..database import get_db
+from ..models import Category, Transaction, User
+from ..schemas import ChatMessage
+from ..services import finance
+from ..services.alerts import alerta_limite
+from ..services.assistant import AJUDA, eh_pergunta, responder
+from ..services.finance import reais
+from ..services.parser import extrair_valor, normalizar, parse_message
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
+
+
+@router.get("/")
+def inicio(current_user: User = Depends(get_current_user)):
+    """Diz em que etapa a conta está, para o chat abrir com a pergunta certa."""
+    return {"etapa": current_user.setup_step}
 
 
 @router.post("/")
 def chat(
     payload: ChatMessage,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-
     mensagem = payload.message.strip()
+    if current_user.setup_step == "waiting_balance":
+        return configurar_saldo(db, current_user, mensagem)
+    if current_user.setup_step == "waiting_categories":
+        return configurar_categorias(db, current_user, mensagem)
 
-    # ==================================================
-    # 🔥 1️⃣ ONBOARDING CONTROLADO POR setup_step
-    # ==================================================
+    t = normalizar(mensagem)
+    valor = extrair_valor(mensagem)
+    pergunta = eh_pergunta(mensagem)
 
-    if current_user.setup_step != "completed":
+    if t in ("ajuda", "help", "oi", "ola"):
+        return {"mensagem": AJUDA}
 
-        # ==============================
-        # ETAPA 1 - SALDO INICIAL
-        # ==============================
-        if current_user.setup_step == "waiting_balance":
+    if re.match(r"(meu |definir |mudar |novo |qual |tirar |remover |sem )?(e )?(o )?(meu )?limite\b", t):
+        return limite(db, current_user, t, None if pergunta else valor)
 
-            try:
-                saldo = float(mensagem.replace(",", "."))
-                current_user.balance = saldo
-                current_user.setup_step = "waiting_categories"
-                db.commit()
+    if not pergunta and valor is not None and re.match(r"(meu saldo|corrigir saldo|ajustar saldo)\b", t):
+        novo = -valor if re.search(r"-\s*(r\$)?\s*\d", t) else valor
+        current_user.balance = round(novo - finance.movimento(db, current_user), 2)
+        db.commit()
+        return {"mensagem": f"Pronto, ajustei seu saldo atual para {reais(novo)}.", "saldo_atual": novo}
 
-                return {
-                    "mensagem": "Perfeito! 💜 Agora me diga quais categorias você quer usar (separadas por vírgula)."
-                }
+    nova = re.match(r"(?:nova|criar|adicionar)\s+categoria:?\s+(.+)", mensagem, re.I)
+    if nova:
+        return criar_categoria(db, current_user, nova.group(1).strip())
 
-            except ValueError:
-                return {
-                    "mensagem": "Qual é o seu saldo inicial? 💰"
-                }
+    if pergunta:
+        return responder(db, current_user, mensagem, date.today())
 
-        # ==============================
-        # ETAPA 2 - CATEGORIAS
-        # ==============================
-        if current_user.setup_step == "waiting_categories":
+    return registrar(db, current_user, mensagem)
 
-            categorias = [c.strip() for c in mensagem.split(",") if c.strip()]
 
-            if not categorias:
-                return {
-                    "mensagem": "Por favor, informe ao menos uma categoria."
-                }
+def configurar_saldo(db: Session, user: User, mensagem: str):
+    saldo = extrair_valor(mensagem)
+    if saldo is None:
+        return {"mensagem": "Qual é o seu saldo inicial? 💰"}
+    if re.search(r"-\s*(r\$)?\s*\d", normalizar(mensagem)):
+        saldo = -saldo
+    user.balance = saldo
+    user.setup_step = "waiting_categories"
+    db.commit()
+    return {
+        "mensagem": "Perfeito! 💜 Agora me diga quais categorias você quer usar (separadas por vírgula)."
+    }
 
-            for nome in categorias:
-                db.add(Category(name=nome, user_id=current_user.id))
 
-            current_user.setup_step = "completed"
-            current_user.is_configured = True
-            db.commit()
+def configurar_categorias(db: Session, user: User, mensagem: str):
+    sem_repetir = {}
+    for nome in (c.strip() for c in mensagem.split(",")):
+        if nome:
+            sem_repetir.setdefault(normalizar(nome), nome)
+    nomes = list(sem_repetir.values())
+    if not nomes:
+        return {"mensagem": "Por favor, informe ao menos uma categoria."}
+    for nome in nomes:
+        db.add(Category(name=nome, user_id=user.id))
+    user.setup_step = "completed"
+    user.is_configured = True
+    db.commit()
+    return {
+        "mensagem": "Configuração concluída com sucesso 🎉 Agora você pode registrar seus gastos!\n\n" + AJUDA
+    }
 
-            return {
-                "mensagem": "Configuração concluída com sucesso 🎉 Agora você pode registrar seus gastos!"
-            }
 
-    # ==================================================
-    # 💸 2️⃣ MODO NORMAL - REGISTRAR TRANSAÇÃO
-    # ==================================================
+def criar_categoria(db: Session, user: User, nome: str):
+    if any(normalizar(c.name) == normalizar(nome) for c in finance.categorias(db, user)):
+        return {"mensagem": f"Você já tem a categoria {nome}."}
+    db.add(Category(name=nome, user_id=user.id))
+    db.commit()
+    return {"mensagem": f"Criei a categoria {nome}."}
 
-    data = parse_message(mensagem)
 
-    if not data.get("valor"):
-        return {
-            "mensagem": "Não consegui identificar o valor do gasto 😕"
-        }
-
-    # 🔎 procura primeiro uma categoria do usuário escrita na mensagem
-    # e, se não achar, usa a categoria sugerida pelo parser
-    categorias = db.query(Category).filter(
-        Category.user_id == current_user.id
-    ).all()
-    texto = mensagem.lower()
-    sugerida = data["categoria"].lower()
-
-    categoria = next(
-        (c for c in categorias if c.name.lower() in texto), None
-    ) or next(
-        (c for c in categorias if sugerida in c.name.lower()), None
+def gasto_do_mes(db: Session, user: User) -> float:
+    return finance.total(
+        finance.transacoes(db, user, *finance.limites_do_mes(date.today()), tipo="despesa")
     )
 
-    transaction = Transaction(
-        description=data.get("descricao", "Gasto"),
+
+def limite(db: Session, user: User, texto: str, valor):
+    if re.match(r"(tirar|remover|sem)\b", texto):
+        user.monthly_limit = None
+        db.commit()
+        return {"mensagem": "Tirei o limite do mês."}
+    if valor:
+        user.monthly_limit = valor
+        db.commit()
+    if not user.monthly_limit:
+        return {"mensagem": "Você ainda não tem um limite. Para criar, escreva por exemplo: limite 1500"}
+    gasto = gasto_do_mes(db, user)
+    return {
+        "mensagem": f"Seu limite do mês é {reais(user.monthly_limit)}. Você já gastou {reais(gasto)}."
+    }
+
+
+def registrar(db: Session, user: User, mensagem: str):
+    data = parse_message(mensagem)
+    if not data["valor"]:
+        return {"mensagem": "Não consegui identificar o valor 😕\n\n" + AJUDA}
+
+    despesa = data["tipo"] == "despesa"
+    transacao = Transaction(
+        description=data["descricao"],
         amount=data["valor"],
         date=date.today(),
-        user_id=current_user.id,
-        category_id=categoria.id if categoria else None
+        kind=data["tipo"],
+        user_id=user.id,
+        category_id=finance.categorizador(db, user).escolher(mensagem) if despesa else None,
     )
-
-    db.add(transaction)
+    db.add(transacao)
     db.commit()
 
-    # calcula total gasto corretamente
-    total_gastos = db.query(func.sum(Transaction.amount)).filter(
-        Transaction.user_id == current_user.id
-    ).scalar() or 0
-
-    saldo_atual = current_user.balance - total_gastos
-
     return {
-        "mensagem": "Gasto registrado com sucesso ✅",
-        "saldo_atual": saldo_atual
+        "mensagem": "Gasto registrado com sucesso ✅" if despesa else "Receita registrada com sucesso ✅",
+        "saldo_atual": finance.saldo_atual(db, user),
+        "registrada": finance.como_dict(transacao),
+        "categorias_disponiveis": [
+            {"id": c.id, "nome": c.name} for c in finance.categorias(db, user)
+        ] if despesa else [],
+        "alerta": alerta_limite(gasto_do_mes(db, user), user.monthly_limit) if despesa else None,
     }

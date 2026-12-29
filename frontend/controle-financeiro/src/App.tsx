@@ -3,6 +3,7 @@ import Login from "./pages/Login";
 import Registro from "./pages/Registro"
 import Chat from "./pages/Chat"
 import Dashboard from "./pages/Dashboard"
+import Extrato from "./pages/Extrato"
 import './index.css'
 
 function App() {
@@ -13,6 +14,7 @@ function App() {
         <Route path="/chat" element={<Chat />} />
         <Route path="/" element={<Registro/>} />
         <Route path="/dashboard" element={<Dashboard/>} />
+        <Route path="/extrato" element={<Extrato/>} />
       </Routes>
     </BrowserRouter>
   );

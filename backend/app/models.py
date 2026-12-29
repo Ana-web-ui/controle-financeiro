@@ -12,6 +12,7 @@ class User(Base):
     is_configured = Column(Boolean, default=False)
     balance = Column(Float, default=0)
     setup_step = Column(String, default="waiting_balance")
+    monthly_limit = Column(Float, nullable=True)  # limite de gastos do mês
 
     transactions = relationship("Transaction", back_populates="owner")
     categories = relationship("Category", back_populates="owner")
@@ -34,6 +35,8 @@ class Transaction(Base):
     description = Column(String)
     amount = Column(Float)
     date = Column(Date)
+    kind = Column(String, nullable=False, default="despesa", server_default="despesa")  # despesa ou receita
+    external_id = Column(String, nullable=True)  # identifica a linha do extrato, para não importar duas vezes
 
     user_id = Column(Integer, ForeignKey("users.id"))
     category_id = Column(Integer, ForeignKey("categories.id"))
